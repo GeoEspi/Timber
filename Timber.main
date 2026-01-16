@@ -1,0 +1,697 @@
+//Inclui bibliotecas importantes
+#include <SFML/Graphics.hpp>
+#include <sstream>
+#include <SFML/Audio.hpp>
+
+//Facilita o código, é um espaço utilizado para agrupar e organizar classes, funções e outros elementos relacionados em um projeto de software, evitando conflitos de nomes
+using namespace sf;
+
+//Declaração da função, prótotipo da função, ela não returna nenhum calor e recebe um argumento inteiro chamado de seed
+void updateBranches(int seed);
+
+//Declara a quantidade de glahos em movimento e depois um vetor que armazena 6 sprites
+const int NUM_BRANCHES = 6;
+Sprite branches[NUM_BRANCHES];
+
+//Onde está o jogador/galho?
+//Direita ou esquerda
+enum class side { LEFT, RIGHT, NONE };
+side branchPositions[NUM_BRANCHES];
+
+//Onde o jogo começa
+int main() {
+	//Cria um objeto modo de vídeo (nesse caso vm) e configura dois valores internos
+	VideoMode vm(1920, 1080);
+
+	//Cria e abre uma janela para o jogo, mais especificamente, cria um objeto (window) a partir da classe RenderWindow
+	RenderWindow window(vm, "Timber!!!", Style::Fullscreen);
+
+	//Cria a textura para segurar um gráfico na GPU
+	Texture textureBackground;
+
+	//Carrega o gráfico salvo na nossa pasta na textura
+	textureBackground.loadFromFile("graphics/background.png");
+
+	//Cria o sprite
+	Sprite spriteBackground;
+
+	//Atrela a textura no sprite
+	spriteBackground.setTexture(textureBackground);
+
+	//Coloca o spriteBackground para preencher a tela (não mostra realmente a sprite, apenas posiciona ela)
+	spriteBackground.setPosition(0,0);
+
+	//Cria um sprite de árvore
+	Texture textureTree;
+	textureTree.loadFromFile("graphics/tree.png");
+	Sprite spriteTree;
+	spriteTree.setTexture(textureTree);
+	spriteTree.setPosition(810, 0);
+
+	//Prepara a abelha
+	Texture textureBee;
+	textureBee.loadFromFile("graphics/bee.png");
+	Sprite spriteBee;
+	spriteBee.setTexture(textureBee);
+	spriteBee.setPosition(0, 800);
+
+	//A abelha está se movendo?
+	bool beeActive = false;
+
+	//O quão rápido a abelha pode ser mover
+	float beeSpeed = 0.0f;
+
+	//criar 3 nuvens a partir de uma textura
+	Texture textureCloud;
+
+	//Carrega 1 nova textura
+	textureCloud.loadFromFile("graphics/cloud.png");
+
+	//3 novos sprites com a mesma textura
+	Sprite spriteCloud1;
+	Sprite spriteCloud2;
+	Sprite spriteCloud3;
+	spriteCloud1.setTexture(textureCloud);
+	spriteCloud2.setTexture(textureCloud);
+	spriteCloud3.setTexture(textureCloud);
+
+	//Posiciona as nuvens na parte esquerda da tela em alturas diferentes
+	spriteCloud1.setPosition(0, 0);
+	spriteCloud2.setPosition(0, 250);
+	spriteCloud3.setPosition(0, 500);
+
+	//As nuvens estão na tela?
+	bool cloud1Active = false;
+	bool cloud2Active = false;
+	bool cloud3Active = false;
+
+	//Quão rápida é a nuvem
+	float cloud1Speed = 0.0f;
+	float cloud2Speed = 0.0f;
+	float cloud3Speed = 0.0f;
+
+	// Variáveis para controlar o tempo em si
+	Clock clock;
+
+	//Verifica se o jogo está rodando ou pausado
+	bool paused = true;
+
+	//Barra de tempo
+	//Declaramos um objeto RectangleShape como timeBar, essa função é da classe SFML e desenha retângulos simples
+	RectangleShape timeBar;
+	//Inciializamos o tamanho da barra de tempo, o que vai nos ajudar a ajustar seu tamanho em cada frame
+	float timeBarStartWidth = 400;
+	float  timeBarHeight = 80;
+	//Definimos o tamanho da barra com a função setSize, mas não passamos as variaveis float diretamente, primeiro criamos um novo objeto do tipo Vector2f
+	//além disso, esse novo objeto não recebe um nome, simplesmente incializamos com as duas variaveis e passsamos diretamente no setSize
+	//obs: Vector2f é uma classe que armazena duas variaveis float
+	timeBar.setSize(Vector2f(timeBarStartWidth, timeBarHeight));
+	//Colorimos a barra de tempo
+	timeBar.setFillColor(Color::Red);
+	//Definimos a posição da barra de tempo
+	timeBar.setPosition((1920 / 2) - timeBarStartWidth / 2, 980);
+
+	//Declara novos objetos
+	Time gameTimeTotal;
+	float timeRemaining = 6.0f;
+	float timeBarWidthPerSecond = timeBarStartWidth / timeRemaining;
+
+	//Cria as mensagens que vão aparecer na tela, note que score não é uma string, isso é possível por conta da biblioteca sstream, que permite concatenação
+	int score = 0;
+	Text messageText;
+	Text scoreText;
+
+	//Escolhendo a fonte a partir dos arquivos salvos 
+	Font font;
+	font.loadFromFile("fonts/KOMIKAP_.ttf");
+
+	//Coloca a fonte na menssagem
+	messageText.setFont(font);
+	scoreText.setFont(font);
+
+	//Coloca o texto da menssagem
+	messageText.setString("Press enter to start!!");
+	scoreText.setString("Score = 0");
+
+	//Ajusta o tamanho dos caracteres
+	messageText.setCharacterSize(75);
+	scoreText.setCharacterSize(100);
+
+	//Escolhe a cor da mensgaen
+	messageText.setFillColor(Color::White);
+	scoreText.setFillColor(Color::White);
+
+	//Posiciona o texto centralizado na tela
+	//Declara o objeto FloatRect do tipo textRect (criando um retangulo) que embrulha o messageText
+	FloatRect textRect = messageText.getLocalBounds();
+
+	//Muda a origem (o ponto usado para desenhar) para o centro do retangulo
+	messageText.setOrigin(textRect.left +
+		textRect.width / 2.0f,
+		textRect.top +
+		textRect.height / 2.0f);
+	//posiciona o texto no meio da tela
+	messageText.setPosition(1920 / 2.0f, 1080 / 2.0f);
+
+	scoreText.setPosition(20, 20);
+
+	//Prepara 6 gallhos
+	Texture textureBranch;
+	textureBranch.loadFromFile("graphics/branch.png");
+
+	//Define a textura de cada sprite de galho
+	for (int i = 0; i < NUM_BRANCHES; i++) {
+		branches[i].setTexture(textureBranch);
+		branches[i].setPosition(-2000, -2000);
+
+		//Define a origem do sprite para o centro
+		//Podemos então girr ele sem mudar a posição
+		branches[i].setOrigin(220, 20);
+	}
+
+	//Prepara o jogador
+	Texture texturePlayer;
+	texturePlayer.loadFromFile("graphics/player.png"); 
+	Sprite spritePlayer;
+	spritePlayer.setTexture(texturePlayer);
+	spritePlayer.setPosition(580, 720);
+
+	//O jogador começa na esquerda, vai acompanhar em  qual lado o jogador se encontra
+	side playerSide = side::LEFT;
+
+	//Prepara a lápide
+	Texture textureRIP;
+	textureRIP.loadFromFile("graphics/rip.png");
+	Sprite spriteRIP;
+	spriteRIP.setTexture(textureRIP);
+	spriteRIP.setPosition(600, 860);
+	
+	//Prepara o machado
+	Texture textureAxe;
+	textureAxe.loadFromFile("graphics/axe.png");
+	Sprite spriteAxe;
+	spriteAxe.setTexture(textureAxe);
+	spriteAxe.setPosition(700, 830);
+
+	//Alinha o machado com a árvore, determina a posição horizontal em que o machado vai ser desenhado
+	const float AXE_POSITION_LEFT = 700;
+	const float AXE_POSITION_RIGHT = 1075;
+
+	//Prepara o tronco voador
+	Texture textureLog;
+	textureLog.loadFromFile("graphics/log.png");
+	Sprite spriteLog;
+	spriteLog.setTexture(textureLog);
+	spriteLog.setPosition(810, 720);
+
+	//Outras variáveis úteis, usadas para manter um controle do tronco sendo cortado e voando da árvore, o bool determina se o tronco está em movimento e os floats guardam as velocidades
+	bool logActive = false;
+	float logSpeedX = 1000;
+	float logSpeedY = -1500;
+
+	//Controla o input do jogador
+	bool acceptInput = false;
+
+	//Prepara os sons
+	//Som do jogador cortando
+	SoundBuffer chopBuffer;
+	chopBuffer.loadFromFile("sound/chop.wav");
+	Sound chop;
+	chop.setBuffer(chopBuffer);
+
+	//O jogador morreu embaixo do galho
+	SoundBuffer deathBuffer;
+	deathBuffer.loadFromFile("sound/death.wav");
+	Sound death;
+	death.setBuffer(deathBuffer);
+
+	//Sem tempo
+	SoundBuffer ootBuffer;
+	ootBuffer.loadFromFile("sound/out_of_time.wav");
+	Sound outOfTime;
+	outOfTime.setBuffer(ootBuffer);
+
+
+	//loop que roda enquanto a janela estiver aberta
+	while (window.isOpen())
+	{
+		/*
+		****************************************
+		Lida com a entrada do jogador
+		****************************************
+		*/
+
+		//Declaramos um objeto do tipo Event 
+		Event event;
+
+		//Passamos o novo objeto event
+		//O poolEvent coloca dados em event que descreve uma operação do sistema
+		//Colocamos em um loop while pois pode haver mais de um evento na fila
+		while (window.pollEvent(event))
+		{
+			//Executa quando uma pressa foi liberada e o jogo não está pausado
+			if (event.type == Event::KeyReleased && !paused)
+			{
+				//Aceita novos inputs
+				acceptInput = true;
+
+				//Esconde o machado
+				spriteAxe.setPosition(2000,
+					spriteAxe.getPosition().y);
+			}
+		}
+
+
+		//Checa se a tecla Esc está sendo pressionada, se estiver a janela fecha
+		if (Keyboard::isKeyPressed(Keyboard::Escape))
+		{
+			window.close();
+		};
+
+		//Inicia o jogo, ou seja, muda o estado de 'pausado' do jogo
+		if (Keyboard::isKeyPressed(Keyboard::Return))
+		{
+			paused = false;
+
+			//Reseta o tempo e a pontuação
+			score = 0;
+			timeRemaining = 6;
+
+			//Faz todos os galhos desaparecerem
+			//Inicializando na segunda posição
+			for (int i = 1; i < NUM_BRANCHES; i++)
+			{
+				branchPositions[i] = side::NONE;
+			}
+
+			//Garante que a lápide está escondida
+			spriteRIP.setPosition(675, 2000);
+
+			//Move o jogador para a posição
+			spritePlayer.setPosition(580, 720);
+
+			acceptInput = true;                                                                                                                                                                                           
+		}
+
+		if (acceptInput)
+		{
+
+			//Primeiro lida com as teclas sendo pressionadas com a tecla da direita
+			//Detecta se o jogador cortou o lado direito da árvore
+			if (Keyboard::isKeyPressed(Keyboard::Right))
+			{
+				//Garante que o jogador está na direita após apertar a tecla para cortar e adiciona um no valor da pontuação
+				playerSide = side::RIGHT;
+				score++;
+
+				//Adiciona a quantidade de tempo restante após cortar a árvore, mas quanto maior a pontuação menor o tempo que ele ganha
+				timeRemaining += (2.0 / score) + .15;
+
+				//O machado muda para o lado direito também
+				spriteAxe.setPosition(AXE_POSITION_RIGHT,
+					spriteAxe.getPosition().y);
+
+				//Também muda o jogador
+				spritePlayer.setPosition(1200, 720);
+
+				//Atualiza os galhos, movendo todos uma posição e spawnando um novo galho aleatorio no topo da árvore
+				updateBranches(score);
+
+				//Coloca o galho voando na esquerda
+				//O spriteLog é colocado na sua posição inicial camuflado na árvore, a velocidade é negativa para que ele se mova para a esquerda e ativa o tronco
+				spriteLog.setPosition(810, 720);
+				logSpeedX = -5000;
+				logActive = true;
+
+				//Para de receber input do jogador
+				acceptInput = false;
+
+				//Toca o som de cortar
+				chop.play();
+			}
+
+			//Lida com o cursor esquerdo
+			if (Keyboard::isKeyPressed(Keyboard::Left                                                                                                                                                                 ))
+			{
+				//Garante que o jogador está na esquerda
+				playerSide = side::LEFT;
+				score++;
+
+				//Adiciona o tempo totoal restante
+				timeRemaining += (2.0 / score) + .15;
+
+				spriteAxe.setPosition(AXE_POSITION_LEFT,
+					spriteAxe.getPosition().y);
+
+				spritePlayer.setPosition(580, 720);
+
+				//Atualiza os galhos
+				updateBranches(score);
+
+				//Coloca o tronco voador
+				spriteLog.setPosition(810, 720);
+				logSpeedX = 5000;
+				logActive = true;
+
+				acceptInput = false;
+
+				//Toca o som de cortar
+				chop.play();
+			}
+		}
+
+		/*
+		****************************************
+		Atualiza a cena
+		****************************************
+		*/
+
+		//As cenas do jogo só vão rodar se o jogo não estiver pausado
+		if (!paused)
+		{
+
+			//Mede o tempo, a função reinicia o relogio a cada frame, assim é possível medir quanto tempo cada frame leva
+			Time dt = clock.restart();
+
+			//Subtrai do tempo restante, para isso, subtraimos a quantidade de tmepo que o jogador tem sobrando por quanto tempo o ultimo frame levou 
+			timeRemaining -= dt.asSeconds();
+			//ajusta o tamanho da barra
+			timeBar.setSize(Vector2f(timeBarWidthPerSecond *
+				timeRemaining, timeBarHeight));
+
+			if (timeRemaining <= 0.0f) {
+
+				//Pausa o jogo
+				paused = true;
+
+				//Muda a mensage mostrada para o jogador
+				messageText.setString("Out of time!!");
+
+				//Reposiciona o texto baseado no seu novo tamanho
+				FloatRect textRect = messageText.getLocalBounds();
+				messageText.setOrigin(textRect.left +
+					textRect.width / 2.0f,
+					textRect.top +
+					textRect.height / 2.0f);
+
+				messageText.setPosition(1920 / 2.0f, 1080 / 2.0f);
+
+				//Toca o som de sem tempo
+				outOfTime.play();
+			}
+
+			//Configura a abelha
+			if (!beeActive)
+			{
+				//Quão rápida é a abelha? Semeia o gerador de números aleatorios e seleciona um numero entre 200 e 399 para colocar em beeSpeed
+				srand((int)time(0));
+				beeSpeed = (rand() % 200) + 200;
+
+				//Qual a altura da abelha? Semeia o gerador de novo, pega um número aleatorio entre 500 e 999 e atribui a variavel height, posiciona abelha no x = 2000 e o y = a variavel
+				srand((int)time(0) * 10);
+				float height = (rand() % 500) + 500;
+				spriteBee.setPosition(2000, height);
+				beeActive = true;
+			}
+			else;
+			//Move a abelha
+			{
+				// A função setPosition usa o getPosition para pegar a posição horizontal da coordenada atual da abelha e subtrais beeSpeed * dt.asSeconds() dela,
+				spriteBee.setPosition(
+					spriteBee.getPosition().x - (beeSpeed * dt.asSeconds()),
+					spriteBee.getPosition().y);
+
+				//A Abelha chegou no canto esquerdo da tela?
+				if (spriteBee.getPosition().x < -100)
+				{
+					//Configura um novo frame
+					beeActive = false;
+				}
+			}
+
+			//Cuida das nuvens
+			// Nuvem 1
+			if (!cloud1Active)
+			{
+				//Velocidade da nuvem, multiplica por 10 pra garantir que a altura de cada nuvem é diferente
+				srand((int)time(0) * 10);
+				cloud1Speed = (rand() % 200);
+
+				//Altura da nuvem, multiplica por 10 pra garantir que a altura de cada nuvem é diferente
+				srand((int)time(0) * 10);
+				float height = (rand() % 150);
+				spriteCloud1.setPosition(-200, height);
+				cloud1Active = true;
+			}
+			else
+			{
+				spriteCloud1.setPosition(
+					spriteCloud1.getPosition().x + (cloud1Speed * dt.asSeconds()), spriteCloud1.getPosition().y);
+
+				//A nuvem chegou no lado direito da tela?
+				if (spriteCloud1.getPosition().x > 1920)
+				{
+					//configura para ser uma nova nuvem no proximo frame
+					cloud1Active = false;
+				}
+			}
+
+			if (!cloud2Active)
+			{
+				//Velocidade da nuvem
+				srand((int)time(0) * 20);
+				cloud2Speed = (rand() % 200);
+
+				//Altura da nuvem
+				srand((int)time(0) * 20);
+				float height = (rand() % 300) - 150;
+				spriteCloud2.setPosition(-200, height);
+				cloud2Active = true;
+			}
+			else
+			{
+				spriteCloud2.setPosition(
+					spriteCloud2.getPosition().x + (cloud2Speed * dt.asSeconds()), spriteCloud2.getPosition().y);
+
+				//A nuvem chegou no lado direito da tela?
+				if (spriteCloud2.getPosition().x > 1920)
+				{
+					//configura para ser uma nova nuvem no proximo frame
+					cloud2Active = false;
+				}
+			}
+
+			if (!cloud3Active)
+			{
+				//Velocidade da nuvem
+				srand((int)time(0) * 30);
+				cloud3Speed = (rand() % 200);
+
+				//Altura da nuvem
+				srand((int)time(0) * 30);
+				float height = (rand() % 450) - 150;
+				spriteCloud3.setPosition(-200, height);
+				cloud3Active = true;
+			}
+			else
+			{
+				spriteCloud3.setPosition(
+					spriteCloud3.getPosition().x + (cloud3Speed * dt.asSeconds()), spriteCloud3.getPosition().y);
+
+				//A nuvem chegou no lado direito da tela?
+				if (spriteCloud3.getPosition().x > 1920)
+				{
+					//configura para ser uma nova nuvem no proximo frame
+					cloud3Active = false;
+				}
+			}
+			//Atualiza o texto do score
+			//O operador << concatena variaveis em uma stringstream, nesse caso cria o efeito "Score = " se a variavel score mudar o tecto vai atualizar
+			std::stringstream ss;
+			ss << "Score = " << score;
+			//Coloca a string contida em ss em scoreText
+			scoreText.setString(ss.str());
+
+			//Atualiza os sprites dos galhos
+			for (int i = 0; i < NUM_BRANCHES; i++)
+			{
+				//Siguinifica que o primerio galho vai ter uma altura de 0, o segundo de 150, ... , e o sexto de 750
+				float height = i * 150;
+
+				//Verifica de o galho atual está na esquerda, se estiver, ajusta a posição de forma adequada para aparecer na esquerda, e gira o sprite porque por default ele aparece na direita
+				if (branchPositions[i] == side::LEFT)
+				{
+					//Move o sprite para o lado esquerdo
+					branches[i].setPosition(610, height);
+
+					//Gira o sprite no lado contrário
+					branches[i].setRotation(180);
+				}
+
+				//usa o mesmo método acima
+				else if (branchPositions[i] == side::RIGHT)
+				{
+					//Move o sprite para o lado direito
+					branches[i].setPosition(1330, height);
+
+					//Coloca a rotação do sprite para normal
+					branches[i].setRotation(0);
+				}
+
+				//Se a posição for NONE ajusta para que o sprite dos galhos não apareça
+				else
+				{
+					//Esconde os galhos
+					branches[i].setPosition(3000, height);
+				}
+			}
+
+			//Lida com um galho voador
+			if (logActive)
+			{
+				spriteLog.setPosition(
+					spriteLog.getPosition().x +
+					(logSpeedX * dt.asSeconds()),
+
+					spriteLog.getPosition().y +
+					(logSpeedY * dt.asSeconds()));
+
+				//O tronco chegou no canto do lado direito?
+				if (spriteLog.getPosition().x < -100 ||
+					spriteLog.getPosition().x > 2000)
+				{
+					//Faz com que o novo frame teva um novo tronco
+					logActive = false;
+					spriteLog.setPosition(810, 720);
+				}
+			}
+
+			// O jogador foi esmagado por um galho?
+			
+			if (branchPositions[5] == playerSide)
+			{
+
+				//morte
+				paused = true;
+				acceptInput = false;
+
+				//Desenha a lápide
+				spriteRIP.setPosition(525, 760);
+
+				//Esconde o jogador
+				spritePlayer.setPosition(2000, 660);
+
+				//Muda o texto da menssagem
+				messageText.setString("SQUISHED!!");
+
+				//Centraliza na tela
+				FloatRect textRect = messageText.getLocalBounds();
+
+				messageText.setOrigin(textRect.left +
+					textRect.width / 2.0f,
+					textRect.top + textRect.height / 2.0f);
+
+				messageText.setPosition(1920 / 2.0f,1080 / 2.0f);
+
+				//Toca o som da morte
+				death.play();
+			}
+		}
+
+
+		/*
+		****************************************
+		Desenha a cena
+		****************************************
+		*/
+
+		// Limpa tudo a partir do último frame
+		window.clear();
+
+		//Desenha nossos cenários do jogo aqui, a ordem dos sprites faz diferança, se colocarmos o código da nuvem dpois da arvore, ela irá flutar na frente do sprite dela
+		window.draw(spriteBackground);
+
+		//Desenha as nuvens
+		window.draw(spriteCloud1);
+		window.draw(spriteCloud2);
+		window.draw(spriteCloud3);
+
+		//Desenha os galhos
+		for (int i = 0; i < NUM_BRANCHES; i++)
+		{
+			window.draw(branches[i]);
+		}
+
+
+		//Desenha a árvore
+		window.draw(spriteTree);
+
+		//Desenha o jogador
+		window.draw(spritePlayer);
+
+		//Desenha o machado
+		window.draw(spriteAxe);
+
+		//Desenha o tronco voador
+		window.draw(spriteLog);
+
+		//Desenha a lápide
+		window.draw(spriteRIP);
+
+		//Desenha o inseto
+		window.draw(spriteBee);
+
+		//Desenha a pontuação
+		window.draw(scoreText);
+
+		//Desenha a barra de tempo
+		window.draw(timeBar);
+
+		if (paused)
+		{
+			window.draw(messageText);
+		}
+
+		
+		//Mostra tudo que foi desenhado, 'virando' as superficies onde colocamos os objetos do jogo, assim o jogador nunca vê o processo de desenhar os sprites
+		window.display();
+	}
+
+	return 0;
+}
+
+void updateBranches(int seed)
+{
+
+	//Move todos os galhos para baixo
+	for (int j = NUM_BRANCHES - 1; j > 0; j--)
+	{
+		branchPositions[j] = branchPositions[j - 1];
+	}
+
+	//Spawna um galho novo na posição 0
+	//LEFT, RIGHT ou NONE
+	//Usamos a variável seed para garantir que o número aleátorio é sempre diferente
+	srand((int)time(0) + seed);
+	//Agora geramos um número aleátorio entre 0 e 4 e guardamos o resultado na variável r
+	int r = (rand() % 5);
+
+
+	//Se r for igual a 0 adicionamos um novo galho no lado esquerdo, se for 1 no lado direito, se for 2,3 ou 4, não adicionamos nenhum jkl
+
+
+	switch (r)
+	{
+	case 0:
+		branchPositions[0] = side::LEFT;
+		break;
+
+	case 1:
+		branchPositions[0] = side::RIGHT;
+		break;
+
+	default:
+		branchPositions[0] = side::NONE;
+		break;
+	}
+}
